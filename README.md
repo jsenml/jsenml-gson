@@ -13,6 +13,21 @@ there is no CBOR backend.
 Full documentation - the codec, type adapters and development - lives in [`docs/`](docs) and is published to the
 [wiki](https://github.com/jsenml/jsenml-gson/wiki).
 
+## Encode and decode
+
+The backend is found by the entry points of `jsenml-facade`. When no other backend is present, `jsonCodec()` returns
+its codec:
+
+```java
+String json = SenmlJson.toJson(pack);
+SenmlPack decoded = SenmlJson.fromJson(json);
+
+SenmlJsonCodec codec = SenmlJson.jsonCodec();
+
+// or select it by name
+SenmlJsonCodec named = SenmlJson.jsonCodec("gson");
+```
+
 ## `jsenml-json-gson`
 
 `GsonSenmlJsonCodec` and `SenmlTypeAdapterFactory`, to register on your own `Gson`.
