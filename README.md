@@ -1,57 +1,50 @@
-# JSenML Gson
+<h1 align="center">JSenML Gson</h1>
 
-[![CI](https://github.com/jsenml/jsenml-gson/actions/workflows/ci.yml/badge.svg)](https://github.com/jsenml/jsenml-gson/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/jsenml/jsenml-gson/actions/workflows/ci.yml"><img src="https://github.com/jsenml/jsenml-gson/actions/workflows/ci.yml/badge.svg" alt="Build Status"></a>
+  <a href="https://central.sonatype.com/artifact/io.github.jsenml/jsenml-json-gson"><img src="https://img.shields.io/maven-central/v/io.github.jsenml/jsenml-json-gson" alt="Sonatype"></a>
+  <a href="https://github.com/jsenml/jsenml-gson/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="License"></a>
+</p>
 
-Gson backend of [JSenML](https://github.com/jsenml) for SenML JSON, registered as provider `gson` with lower priority
-than the Jackson backends. Gson has no CBOR support, so there is no Gson backend for that representation. See
-[Codecs and Backends](https://github.com/jsenml/jsenml-facade/wiki/Codecs-and-Backends).
+Gson backend of the SenML JSON representation of [`jsenml-facade`](https://github.com/jsenml/jsenml-facade), registered
+as provider `gson`. The codec can be created with your own `Gson`, which is not modified. Gson has no CBOR support, so
+there is no CBOR backend.
 
-## JSenML
-
-JSenML is [SenML (RFC 8428)](https://www.rfc-editor.org/rfc/rfc8428) for Java 8+, developed in several repositories:
-
-| Repository | Contents |
-|------------|----------|
-| [`jsenml-api`](https://github.com/jsenml/jsenml-api) | immutable model of packs and records, resolution |
-| [`jsenml-facade`](https://github.com/jsenml/jsenml-facade) | JSON and CBOR representations (`jsenml-json`, `jsenml-cbor`) |
-| [`jsenml-jackson`](https://github.com/jsenml/jsenml-jackson) | Jackson 3 backends |
-| [`jsenml-jackson2`](https://github.com/jsenml/jsenml-jackson2) | Jackson 2 backends |
-| [`jsenml-gson`](https://github.com/jsenml/jsenml-gson) | Gson backend (JSON only) |
-| [`jsenml-spring`](https://github.com/jsenml/jsenml-spring) | Spring Boot integration and examples |
+Full documentation - the codec, type adapters and development - lives in [`docs/`](docs) and is published to the
+[wiki](https://github.com/jsenml/jsenml-gson/wiki).
 
 ## `jsenml-json-gson`
 
 `GsonSenmlJsonCodec` and `SenmlTypeAdapterFactory`, to register on your own `Gson`.
 
 ```java
-Gson gson = new GsonBuilder().registerTypeAdapterFactory(new SenmlTypeAdapterFactory()).create();
+SenmlJsonCodec codec = new GsonSenmlJsonCodec(myGson);
 
-SenmlJsonCodec codec = new GsonSenmlJsonCodec(myGson); // myGson is not modified
+// or register the factory on a Gson used for your own types
+Gson gson = new GsonBuilder().registerTypeAdapterFactory(new SenmlTypeAdapterFactory()).create();
 ```
 
 ## Installation
 
-JSenML is published to [GitHub Packages](https://github.com/orgs/jsenml/packages), not to Maven Central. GitHub requires
-a personal access token with `read:packages` to download from it, and serves the packages of every repository from its
-own URL, so add the repository of the module and of the JSenML modules it builds on:
+Gradle:
 
 ```kotlin
-repositories {
-    mavenCentral()
-    listOf("jsenml-api", "jsenml-facade", "jsenml-gson").forEach { repository ->
-        maven("https://maven.pkg.github.com/jsenml/$repository") {
-            credentials {
-                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-                password = providers.gradleProperty("gpr.token").orNull ?: System.getenv("GITHUB_TOKEN")
-            }
-        }
-    }
-}
-
 dependencies {
     implementation("io.github.jsenml:jsenml-json-gson:<version>")
 }
 ```
+
+Maven:
+
+```xml
+<dependency>
+  <groupId>io.github.jsenml</groupId>
+  <artifactId>jsenml-json-gson</artifactId>
+  <version>${jsenml-gson.version}</version>
+</dependency>
+```
+
+The module works on Java 8+; on Java 9+ it is the JPMS module `io.github.jsenml.json.gson`.
 
 ## Building
 
@@ -59,6 +52,7 @@ dependencies {
 ./gradlew  # spotlessApply build
 ```
 
-Upstream repositories (`jsenml-api`, `jsenml-facade`) are resolved from the local Maven repository: run `./gradlew publishToMavenLocal` in them first.
+See [Development](https://github.com/jsenml/jsenml-gson/blob/main/docs/Development.md) for conventions, CI and
+releasing.
 
 Licensed under the [Apache License 2.0](LICENSE).
