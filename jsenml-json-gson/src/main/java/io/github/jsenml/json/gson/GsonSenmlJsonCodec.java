@@ -21,9 +21,15 @@ import com.google.gson.JsonParseException;
 import io.github.jsenml.SenmlCodecException;
 import io.github.jsenml.SenmlPack;
 import io.github.jsenml.json.SenmlJsonCodec;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 
 /**
  * {@link SenmlJsonCodec} backed by Gson.
@@ -72,7 +78,7 @@ public final class GsonSenmlJsonCodec implements SenmlJsonCodec {
   }
 
   /**
-   * Encodes a pack to SenML JSON using Gson, writing it to given writer. The writer is not closed.
+   * Encodes a pack to SenML JSON using Gson, writing it to given writer.
    *
    * @param pack pack to encode
    * @param writer target writer
@@ -83,6 +89,36 @@ public final class GsonSenmlJsonCodec implements SenmlJsonCodec {
     try {
       gson.toJson(pack, SenmlPack.class, writer);
     } catch (JsonParseException e) {
+      throw new SenmlCodecException("Failed to encode SenML pack", e);
+    }
+  }
+
+  /**
+   * Encodes a pack to UTF-8 encoded SenML JSON using Gson.
+   *
+   * @param pack pack to encode
+   * @return UTF-8 encoded SenML JSON
+   * @throws SenmlCodecException if encoding fails
+   */
+  @Override
+  public byte[] encodeToBytes(SenmlPack pack) {
+    return encode(pack).getBytes(StandardCharsets.UTF_8);
+  }
+
+  /**
+   * Encodes a pack to UTF-8 encoded SenML JSON using Gson, writing it to given stream.
+   *
+   * @param pack pack to encode
+   * @param output target stream
+   * @throws SenmlCodecException if encoding or writing fails
+   */
+  @Override
+  public void encode(SenmlPack pack, OutputStream output) {
+    Writer writer = new OutputStreamWriter(output, StandardCharsets.UTF_8);
+    encode(pack, writer);
+    try {
+      writer.flush();
+    } catch (IOException e) {
       throw new SenmlCodecException("Failed to encode SenML pack", e);
     }
   }
@@ -100,7 +136,7 @@ public final class GsonSenmlJsonCodec implements SenmlJsonCodec {
   }
 
   /**
-   * Decodes a pack from SenML JSON read from given reader using Gson. The reader is not closed.
+   * Decodes a pack from SenML JSON read from given reader using Gson.
    *
    * @param reader source reader
    * @return decoded pack
@@ -118,5 +154,29 @@ public final class GsonSenmlJsonCodec implements SenmlJsonCodec {
       throw new SenmlCodecException("Failed to decode SenML pack: input is empty or null");
     }
     return pack;
+  }
+
+  /**
+   * Decodes a pack from UTF-8 encoded SenML JSON using Gson.
+   *
+   * @param json UTF-8 encoded SenML JSON
+   * @return decoded pack
+   * @throws SenmlCodecException if input is not a valid SenML JSON pack
+   */
+  @Override
+  public SenmlPack decode(byte[] json) {
+    return decode(new String(json, StandardCharsets.UTF_8));
+  }
+
+  /**
+   * Decodes a pack from UTF-8 encoded SenML JSON read from given stream using Gson.
+   *
+   * @param input source stream
+   * @return decoded pack
+   * @throws SenmlCodecException if input is not a valid SenML JSON pack or reading fails
+   */
+  @Override
+  public SenmlPack decode(InputStream input) {
+    return decode(new InputStreamReader(input, StandardCharsets.UTF_8));
   }
 }

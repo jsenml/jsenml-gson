@@ -25,7 +25,7 @@ public final class GsonSenmlJsonCodecProvider implements SenmlJsonCodecProvider 
   /** Name of this provider. */
   public static final String NAME = "gson";
 
-  /** Priority of this provider, lower than Jackson backend. */
+  /** Priority of this provider. */
   public static final int PRIORITY = 1000;
 
   /**
