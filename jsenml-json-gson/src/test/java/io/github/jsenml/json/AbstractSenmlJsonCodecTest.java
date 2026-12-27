@@ -22,7 +22,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.jsenml.DataValue;
 import io.github.jsenml.RfcExamples;
 import io.github.jsenml.SenmlCodecException;
-import io.github.jsenml.SenmlExtensions;
 import io.github.jsenml.SenmlPack;
 import io.github.jsenml.SenmlRecord;
 import java.io.ByteArrayInputStream;
@@ -218,27 +217,6 @@ public abstract class AbstractSenmlJsonCodecTest {
     assertThat(pack).isEqualTo(SenmlPack.of(SenmlRecord.builder().name("a").value(1.0).build()));
   }
 
-  @Test
-  void givenScalarMandatoryField_whenDecoding_thenKeepsItAsExtensionForResolveToCheck() {
-    SenmlPack pack = codec().decode("[{\"n\":\"a\",\"v\":1,\"foo_\":1}]");
-
-    assertThat(pack.getFirst().getExtensions().getNumber("foo_")).isEqualTo(1.0);
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "[{\"n\":\"a\",\"v\":1,\"foo_\":{\"x\":1}}]",
-        "[{\"n\":\"a\",\"v\":1,\"foo_\":[1]}]",
-        "[{\"n\":\"a\",\"v\":1,\"foo_\":null}]",
-        "[{\"n\":\"a\",\"v\":1,\"a b_\":1}]"
-      })
-  void givenMandatoryFieldThatCannotBeKept_whenDecoding_thenRejectsPack(String json) {
-    assertThatThrownBy(() -> codec().decode(json))
-        .isInstanceOf(SenmlCodecException.class)
-        .hasMessageContaining("_");
-  }
-
   static Stream<String> invalidJson() {
     return Stream.of(
         "[{\"n\":\"a\",\"vd\":\"!!!\"}]",
@@ -288,76 +266,22 @@ public abstract class AbstractSenmlJsonCodecTest {
     assertThatThrownBy(() -> codec().decode(input)).isInstanceOf(SenmlCodecException.class);
   }
 
-  @Test
-  void givenExtensions_whenEncoding_thenWritesThemAfterRegisteredFields() {
-    SenmlPack pack =
-        SenmlPack.of(
-            SenmlRecord.builder()
-                .name("a")
-                .value(1.0)
-                .extension("foo", "bar")
-                .extension("accuracy", 0.1)
-                .extension("ok", true)
-                .extension("raw", DataValue.wrap(new byte[] {1, 2, 3}))
-                .build());
-
-    assertThat(codec().encode(pack))
-        .isEqualTo(
-            "[{\"n\":\"a\",\"v\":1,\"foo\":\"bar\",\"accuracy\":0.1,\"ok\":true,\"raw\":\"AQID\"}]");
-  }
-
-  @Test
-  void givenScalarUnknownFields_whenDecoding_thenKeepsThemAsExtensions() {
-    SenmlPack pack =
-        codec().decode("[{\"n\":\"a\",\"foo\":\"bar\",\"accuracy\":0.1,\"ok\":true,\"v\":1}]");
-
-    SenmlExtensions extensions = pack.getFirst().getExtensions();
-    assertThat(extensions.names()).containsExactly("foo", "accuracy", "ok");
-    assertThat(extensions.getString("foo")).isEqualTo("bar");
-    assertThat(extensions.getNumber("accuracy")).isEqualTo(0.1);
-    assertThat(extensions.getBoolean("ok")).isTrue();
-    assertThat(pack.getFirst().getValue()).isEqualTo(1.0);
-  }
-
-  @Test
-  void givenExtensions_whenEncodingAndDecoding_thenRoundTrips() {
-    SenmlPack pack =
-        SenmlPack.of(
-            SenmlRecord.builder()
-                .name("a")
-                .value(1.0)
-                .extension("foo", "bar")
-                .extension("accuracy", 0.1)
-                .extension("ok", false)
-                .build());
-
-    assertThat(codec().decode(codec().encode(pack))).isEqualTo(pack);
-  }
-
-  @Test
-  void givenBytesExtension_whenEncodingAndDecoding_thenComesBackAsBase64UrlString() {
-    SenmlPack pack =
-        SenmlPack.of(
-            SenmlRecord.builder()
-                .name("a")
-                .extension("raw", DataValue.wrap(new byte[] {1, 2, 3}))
-                .build());
-
-    SenmlPack decoded = codec().decode(codec().encode(pack));
-
-    assertThat(decoded.getFirst().getExtensions().getString("raw")).isEqualTo("AQID");
-  }
-
   @ParameterizedTest
   @ValueSource(
       strings = {
+        "[{\"n\":\"a\",\"foo\":\"bar\"}]",
+        "[{\"n\":\"a\",\"foo\":0.1}]",
+        "[{\"n\":\"a\",\"foo\":true}]",
         "[{\"n\":\"a\",\"foo\":null}]",
         "[{\"n\":\"a\",\"foo\":[1,2]}]",
         "[{\"n\":\"a\",\"foo\":{\"x\":1}}]",
         "[{\"n\":\"a\",\"-foo\":1}]",
-        "[{\"n\":\"a\",\"a b\":1}]"
+        "[{\"n\":\"a\",\"a b\":1}]",
+        "[{\"n\":\"a\",\"foo_\":1}]",
+        "[{\"n\":\"a\",\"foo_\":{\"x\":1}}]",
+        "[{\"n\":\"a\",\"a b_\":1}]"
       })
-  void givenNonScalarOrInvalidlyNamedOptionalField_whenDecoding_thenIgnoresIt(String json) {
+  void givenUnknownField_whenDecoding_thenIgnoresIt(String json) {
     assertThat(codec().decode(json))
         .isEqualTo(SenmlPack.of(SenmlRecord.builder().name("a").build()));
   }

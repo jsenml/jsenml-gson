@@ -39,7 +39,6 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
 import io.github.jsenml.DataValue;
-import io.github.jsenml.SenmlExtensions;
 import io.github.jsenml.SenmlRecord;
 import io.github.jsenml.SenmlTextFormat;
 import java.io.IOException;
@@ -51,8 +50,8 @@ final class SenmlRecordTypeAdapter extends TypeAdapter<SenmlRecord> {
 
   /**
    * Writes given record as a SenML JSON object, with present fields in the order of RFC 8428
-   * examples followed by extensions, numbers formatted by {@code SenmlTextFormat.formatNumber} and
-   * octet extensions as base64url strings.
+   * examples, numbers formatted by {@code SenmlTextFormat.formatNumber} and the data value as a
+   * base64url string.
    *
    * @param out JSON writer
    * @param record record to write
@@ -83,19 +82,6 @@ final class SenmlRecordTypeAdapter extends TypeAdapter<SenmlRecord> {
       out.name(DATA_VALUE).value(dataValue.toBase64());
     }
     writeNumber(out, SUM, record.getSum());
-    SenmlExtensions extensions = record.getExtensions();
-    for (String extension : extensions.names()) {
-      Object extensionValue = extensions.get(extension);
-      if (extensionValue instanceof String) {
-        out.name(extension).value((String) extensionValue);
-      } else if (extensionValue instanceof Double) {
-        out.name(extension).jsonValue(SenmlTextFormat.formatNumber((Double) extensionValue));
-      } else if (extensionValue instanceof Boolean) {
-        out.name(extension).value((Boolean) extensionValue);
-      } else if (extensionValue instanceof DataValue) {
-        out.name(extension).value(((DataValue) extensionValue).toBase64());
-      }
-    }
     out.endObject();
   }
 
@@ -114,12 +100,9 @@ final class SenmlRecordTypeAdapter extends TypeAdapter<SenmlRecord> {
   }
 
   /**
-   * Reads a SenML JSON object as a record, rejecting duplicated labels. Unknown fields with a
-   * string, number or boolean value and a valid extension name are kept as extensions, including
-   * those that are mandatory to understand (ending with {@code _}); whether those are acceptable is
-   * checked by {@code SenmlPack.resolve}. Other unknown fields are skipped, unless they are
-   * mandatory to understand, which, like fields of wrong type and values the record builder rejects
-   * (e.g. non-finite numbers, invalid base64url), are rejected with a {@link JsonSyntaxException}.
+   * Reads a SenML JSON object as a record, rejecting duplicated labels. Unknown fields are skipped.
+   * Fields of wrong type and values the record builder rejects (e.g. non-finite numbers, invalid
+   * base64url) are rejected with a {@link JsonSyntaxException}.
    *
    * @param in JSON reader
    * @return record read
@@ -193,7 +176,7 @@ final class SenmlRecordTypeAdapter extends TypeAdapter<SenmlRecord> {
           builder.updateTime(readNumber(in, label));
           break;
         default:
-          readExtension(in, label, builder);
+          in.skipValue();
           break;
       }
     }
@@ -224,33 +207,6 @@ final class SenmlRecordTypeAdapter extends TypeAdapter<SenmlRecord> {
   private static boolean readBoolean(JsonReader in, String label) throws IOException {
     expect(in, JsonToken.BOOLEAN, "SenML field '" + label + "' must be a boolean");
     return in.nextBoolean();
-  }
-
-  private void readExtension(JsonReader in, String label, SenmlRecord.Builder builder)
-      throws IOException {
-    JsonToken token = in.peek();
-    if (SenmlExtensions.isValidName(label)) {
-      if (token == JsonToken.STRING) {
-        builder.extension(label, in.nextString());
-        return;
-      }
-      if (token == JsonToken.NUMBER) {
-        builder.extension(label, in.nextDouble());
-        return;
-      }
-      if (token == JsonToken.BOOLEAN) {
-        builder.extension(label, in.nextBoolean());
-        return;
-      }
-    }
-    if (SenmlTextFormat.isMandatoryToUnderstand(label)) {
-      throw new JsonParseException(
-          "SenML field '"
-              + label
-              + "' is mandatory to understand but cannot be kept as an extension, got "
-              + token);
-    }
-    in.skipValue();
   }
 
   private static void expect(JsonReader in, JsonToken token, String message) throws IOException {
